@@ -1,14 +1,42 @@
+const $=id=>document.getElementById(id), canvas=$('view');
+const probeMode=location.protocol==='file:' && location.hash==='#measure' && parent!==window;
+const gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
+if(!gl) { fail(); return; }
+const renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true,alpha:false});
+renderer.debug.onShaderError=(g,p,v,f)=>{throw Error([g.getProgramInfoLog(p),g.getShaderInfoLog(v),g.getShaderInfoLog(f)].join(' '))};
+const ao=surface(1024);
+ao.fillStyle='#fff';ao.fillRect(0,0,1024,1024);
+function shade(x,z,w,d,k=.6) {
+  ao.save();ao.translate((x+64)*8,(80-z)*8);ao.scale(w*8,d*8);
+  const g=ao.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'rgba(0,0,0,'+k+')');g.addColorStop(1,'rgba(0,0,0,0)');
+  ao.fillStyle=g;ao.fillRect(-1,-1,2,2);ao.restore()
+}
 // A fixed sun allows one shadow pass, including cut-out leaves, at startup.
-const sun=V(-.91,.698,.51).normalize(), focus=V(1,6,17),light=new T.OrthographicCamera(-48,48,52,-52,1,230);
+const focus=V(1,6,17),light=new T.OrthographicCamera(-48,48,52,-52,1,230);
 light.position.copy(focus).addScaledVector(sun,108);light.lookAt(focus);light.updateMatrixWorld();
 const pixels=min(3072,gl.getParameter(gl.MAX_TEXTURE_SIZE)), shadows=new T.WebGLRenderTarget(pixels,pixels);
 shadows.depthTexture=new T.DepthTexture(pixels,pixels,T.UnsignedIntType);
+const depthMap=shadows.depthTexture;
+depthMap.compareFunction=T.LessEqualCompare;
+depthMap.magFilter=depthMap.minFilter=T.LinearFilter;
+
+function applyIrradiance(rock){
+ const bytes=Uint8Array.from(atob('/* IRRADIANCE */'),c=>c.charCodeAt(0));
+ if(bytes.length!==3*rock.geometry.attributes.position.count)throw Error('Stale granite bake');
+ rock.geometry.setAttribute('lightField',new T.BufferAttribute(bytes,3,true));
+}
 const common={sun:{value:sun},atlas:{value:noiseMap()},clock:{value:0},baked:{value:null},projectSun:{value:new T.Matrix4().multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse)},occlusion:{value:null}};
 const vert=`
+#ifdef ROCK
+attribute vec3 lightField; varying vec3 indirect;
+#endif
 attribute float wave;attribute vec3 pigment;
 uniform float clock;
 varying vec3 P,N,C;varying vec2 st;
 void main(){
+ #ifdef ROCK
+ indirect=lightField;
+ #endif
  P=position;N=normal;C=pigment;st=uv;
  if(wave>0.){
    float p=P.z*.56+P.x*.37+clock*1.38;
@@ -19,27 +47,55 @@ void main(){
 const shared=`
 uniform sampler2D atlas;uniform vec3 sun;uniform float clock;
 float grit(){return fract(52.982*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))))-.5;}
-vec3 mist(vec3 d){float a=max(0.,dot(d,sun));return mix(vec3(.80,.862,.824),vec3(1.,.898,.717),pow(a,3.));}
+// All lighting and aerial perspective are combined before the display curve.
+const vec3 sunlight=vec3(2.86,2.23,1.52), skylight=vec3(.30,.49,.80);
+vec3 mist(vec3 d){
+ float a=max(0.,dot(d,sun));
+ return mix(vec3(.64,.79,.93),vec3(1.52,1.29,1.03),pow(a,3.));
+}
+vec4 displayColor(vec3 linearRGB){
+ vec3 x=max(linearRGB,vec3(0.));
+ // A soft shoulder above middle grey preserves detail in sunlit foliage.
+ x=min(x,.34)+.66*(1.-exp(-max(x-.34,0.)/.66));
+ vec3 srgb=mix(x*12.92,1.055*pow(x,vec3(1./2.4))-.055,step(vec3(.0031308),x));
+ return vec4(srgb+grit()*.006,1.);
+}
 `;
 const frag=shared+`
-uniform sampler2D baked,occlusion,art;
+uniform highp sampler2DShadow baked;
+uniform sampler2D occlusion,art;
 uniform mat4 projectSun;
 varying vec3 P,N,C;varying vec2 st;
+#ifdef ROCK
+varying vec3 indirect;
+#endif
 float lighting(vec3 n) {
- vec3 z=(projectSun*vec4(P+n*.035,1.)).xyz*.5+.5;
- vec2 stepSize=1./vec2(textureSize(baked,0));
- float bias=.00021+.00035*(1.-abs(dot(n,sun)));
- float s=0.;
- for(int i=-1;i<2;i++)for(int j=-1;j<2;j++){
-  s+=smoothstep(-.0001,.0001,texture2D(baked,z.xy+vec2(float(i),float(j))*stepSize).x-z.z+bias);
- }
- return mix(1.,s/9.,1.-smoothstep(.45,.50,max(abs(z.x-.5),abs(z.y-.5))));
+ vec3 z=(projectSun*vec4(P+n*.039,1.)).xyz*.5+.5;
+ vec2 pixel=1./vec2(textureSize(baked,0));
+ z.z-=.00011+.00016*(1.-abs(dot(n,sun)));
+ // Four bilinear comparisons across the solar penumbra.
+ vec2 a=pixel*vec2(.78,.34),b=pixel*vec2(-.34,.78);
+ float s=texture(baked,z+vec3(a,0.))+texture(baked,z-vec3(a,0.))
+        +texture(baked,z+vec3(b,0.))+texture(baked,z-vec3(b,0.));
+ return mix(1.,s*.25,1.-smoothstep(.45,.50,max(abs(z.x-.5),abs(z.y-.5))));
 }
+#if defined(EARTH) || defined(ROCK)
+// Dielectric GGX distribution with Smith visibility. Returns pi * BRDF * N.L.
+float reflection(vec3 n,vec3 v,float nl,float roughness){
+ vec3 h=normalize(v+sun);
+ float nv=max(.001,dot(n,v)),nh=max(dot(n,h),0.),vh=clamp(dot(v,h),0.,1.);
+ float a=roughness*roughness,a2=a*a,f=nh*nh*(a2-1.)+1.;
+ float gv=nl*sqrt(nv*nv*(1.-a2)+a2),gl=nv*sqrt(nl*nl*(1.-a2)+a2);
+ float fresnel=.035+.965*pow(1.-vh,5.);
+ return fresnel*a2*nl*.5/max(.00001,f*f*(gv+gl));
+}
+#endif
 void main(){
  vec3 n=normalize(N),D=P-cameraPosition;float dist=length(D);D/=dist;
  if(dot(n,D)>0.)n=-n;
  vec3 col=C;
- float amb=1.,backlight=0.;
+ vec3 normalFace=n;
+ float amb=1.,roughness=.7;
  #if defined(CROWN) || defined(SIGN)
  vec4 a=texture2D(art,st);
  if(a.a<.4)discard;
@@ -59,15 +115,18 @@ void main(){
  float stain=smoothstep(.48,.79,runs*.7+r.b*.20+m.r*.1)*(1.-k);
  float quartz=smoothstep(.55,.92,h.a)*smoothstep(.3,.79,m.g);
  float scl=(h.g-.5)*.18+(h.a-.5)*.125+(m.b-.5)*.081;
- col*=mix(vec3(.28,.26,.25),vec3(.685,.602,.522),wash);
+ col*=mix(vec3(.244,.239,.235),vec3(.72,.662,.609),wash);
  vec4 fines=texture2D(atlas,side*2.53+vec2(.05,.04));
  float bright=smoothstep(.49,.69,(1.-runs)*.46+m.g*.32+l.g*.25);
  vec3 bleached=vec3(.17,.139,.084)*bright*max(n.y+.3,.22);
- col=col*(1.-.69*stain)+scl+quartz*.095+bleached;
+ col=col*(1.-vec3(.61,.67,.72)*stain)+scl+quartz*.136+bleached;
+ // Granular inclusions and pale edges of eroded seams.
+ col+=.16*(h.b-.5)+.083*(m.g-.5);
+ col+=vec3(.078,.060,.046)*smoothstep(.54,.68,m.b*.47+r.g*.53);
  col+=.107*(fines.g-.5)+.093*(fines.a-.5);
  float band=sin(.84*P.x+P.z*.4-.39*P.y+.57*(h.r-.5)+.74*m.r+2.1*l.r);
  float fault=smoothstep(.976,.998,band)*smoothstep(.47,.67,l.g);
- col-=fault*.147;
+ col-=fault*.19;
  float lichen=smoothstep(.684,.766,m.g*.58+h.g*.3+fines.g*.22);
  col=mix(col,vec3(.67,.664,.442)+.19*(fines.a-.5),.71*lichen);
  col*=vec3(.98,1.,1.044);
@@ -75,67 +134,92 @@ void main(){
  float moss=smoothstep(.60,.68,(1.-l.r)*.39+m.g*.27+h.g*.19+.18*n.y+.11*r.g);
  col=mix(col,vec3(.35,.397,.186)*(.64+1.1*h.r)+scl,moss*.85);
  col+=vec3(.14,.15,.094)*smoothstep(.685,.745,m.g*.53+h.g*.42+l.g*.23);
- float gray=m.r*.39+h.r*.084+l.g*.6;
+ // Dark, damp mineral band follows the actual terrain under each stone.
+ float dry=smoothstep(.01,.79,st.x+.26*(m.g-.5)+.15*(h.b-.5));
+ col*=mix(vec3(.45,.455,.42),vec3(1.065),dry);
+ roughness=clamp(.81-.18*m.g-.16*quartz+.15*moss,.48,.92);
+ float gray=m.r*.32+h.r*.039+l.g*.47+.014*fines.g-.025*fault;
  vec3 tangent=cross(dFdy(P),n),bi=cross(n,dFdx(P));
- n=normalize(n-.53*(dFdx(gray)*tangent+dFdy(gray)*bi)/max(.0001,abs(dot(dFdx(P),tangent))));
- amb*=.60+.40*smoothstep(0.,1.8,P.y);
+ n=normalize(n-.36*(dFdx(gray)*tangent+dFdy(gray)*bi)/max(.0000001,abs(dot(dFdx(P),tangent))));
+
  #endif
  #ifdef EARTH
  vec2 e=P.xz;
  vec4 a=texture2D(atlas,e*.115),b=texture2D(atlas,e*.44),c=texture2D(atlas,e*1.55);
  float d=abs(st.x);
  float g=d+(a.g-.52)*.53+(b.b-.5)*.11+(c.a-.5)*.064;
- vec3 dirt=mix(vec3(.44,.244,.143),vec3(.91,.659,.402),a.r*.8+b.g*.27);
+ vec3 dirt=mix(vec3(.44,.244,.143),vec3(.808,.577,.36),a.r*.8+b.g*.27);
  dirt=mix(dirt,vec3(.31,.35,.106)*(.65+b.g),smoothstep(4.04,6.15,g+a.r*.93));
- vec3 tar=vec3(.323,.307,.286)+.066*a.g+.018*b.r;
- tar+=.027*(1.-smoothstep(.13,.6,abs(abs(d-1.36)-.72)))+.11*smoothstep(2.36,3.1,g);
+ vec3 tar=vec3(.237,.237,.233)+.106*a.g+.036*b.r+.05*(a.r-.5);
+ tar+=.027*(1.-smoothstep(.13,.6,abs(abs(d-1.36)-.72)))+.125*smoothstep(2.16,3.1,g);
  tar+=.029*texture2D(atlas,vec2(e.x*.33,e.y*.014)).b;
- col=mix(tar,dirt,smoothstep(2.67,2.92,g));
+ col=mix(tar,dirt,smoothstep(2.55,3.01,g+(b.r-.5)*.36));
  vec4 sand=texture2D(atlas,e*3.65);
  float split=abs(sin(P.x*1.3-P.z*.54+3.*a.r+1.35*b.g+.26*c.b));
  float joints=(1.-smoothstep(.0,.055,split))*smoothstep(.61,.81,a.g);
  col-=vec3(.094,.107,.098)*joints;
  col+=.123*(sand.a-.5)+.077*(sand.b-.5)+.089*(sand.r-.5);
  col+=.12*(c.a-.5)+.09*(c.b-.5)+.038*(b.b-.5)+.06*(a.b-.5);
- col+=smoothstep(.79,.91,c.b)*.09;
+ col+=smoothstep(.79,.91,c.b)*.09+.12*(b.g-.5)+.092*(c.g-.5);
+ // Break up the grazing sky reflection across the aggregate.
+ n=normalize(n+.064*vec3(b.b-.5,0.,c.b-.5));
+ roughness=mix(.64,.9,smoothstep(2.5,3.,g));
  amb*=texture2D(occlusion,(P.xz+vec2(64.,48.))/128.).r;
+ col*=mix(.66,1.,smoothstep(.10,.69,amb));
  #endif
  #ifdef WOOD
- col*=.90+.2*texture2D(atlas,vec2(P.x+P.z,P.y*.12)).b;
+ vec4 grain=texture2D(atlas,vec2(P.x+P.z,P.y*.12));
+ col*=.75+.21*grain.b+.31*grain.g;
  #endif
- float ndl=max(dot(n,sun),0.);
- float sky=.64+.36*n.y;
+ float nl=max(dot(n,sun),0.),shadow=lighting(normalFace);
+ float sky=.5+.5*n.y;
+ vec3 indirectLight=skylight*sky+vec3(.155,.127,.096)*(1.-sky);
+ #ifdef ROCK
+ // Cosine-weighted sky visibility, then one reflection from rock or soil.
+ indirectLight=skylight*indirect.r+vec3(.123,.114,.104)*
+                (sunlight*indirect.g+skylight*indirect.b)+vec3(.007,.008,.01);
+ #endif
  #ifdef LEAF
- ndl=.44+.56*abs(dot(n,sun));sky=.95;
- backlight=pow(max(0.,dot(D,sun)),3.);
- col.gb=mix(col.gb,vec2(col.g*.88,col.b+.053),.64);
- #ifndef CROWN
- col*=.978+.037*sin(st.x*156.+st.y*12.);
- #endif
- #endif
+ // Cutout sprays represent many leaf orientations. Let direct light through
+ // the thin reverse side of a frond, but keep the transmitted light shadowed.
+ float through=max(0.,-dot(n,sun));
+ nl=.16+.76*nl+.64*through;
+ indirectLight=skylight*mix(.47,.92,sky)+vec3(.052,.045,.02);
  #ifdef CROWN
- ndl=.72+.28*abs(dot(n,sun));sky=.86;
+ nl=.41+.49*abs(dot(n,sun));
+ #else
+ // Ribbed banana blades carry continuous coordinates from stem to tip.
+ float ribPhase=st.x*342.-st.y*8.;
+ float ribs=sin(ribPhase)*(1.-smoothstep(.45,3.,fwidth(ribPhase)));
+ col*=1.+.056*ribs;
+ if(st.y>1.5){
+   float edge=st.y-2.;
+   col*=mix(1.12,.78,edge)+.13*textureLod(atlas,st*vec2(1.,.12),1.5).g;
+   col+=vec3(.126,.084,.012)*(1.-smoothstep(0.,.068,edge));
+ }
+ #endif
+ col*=vec3(.918,.847,1.015);
+ col+=vec3(.04,.026,.039);
+ col+=vec3(.105,.065,.004)*through*shadow;
  #endif
  #ifdef EARTH
- ndl=.79;
+ indirectLight*=.65+.35*amb;
  #endif
- float shadow=lighting(n);
- vec3 bounce=mix(vec3(.36,.33,.32),vec3(.53,.625,.728),sky);
- vec3 rgb=col*(bounce*amb+vec3(.85,.678,.421)*ndl*shadow);
- rgb+=vec3(.24,.24,.066)*col*backlight*(.3+.7*shadow);
- rgb=clamp((rgb-.19)*1.095+.18,0.,1.15);
- float fog=1.-exp(-pow(dist*.00685,1.58));
- fog*=1.-.46*smoothstep(1.,28.,P.y);
+ vec3 albedo=pow(clamp(col,vec3(.018),vec3(1.)),vec3(2.2));
+ vec3 rgb=albedo*(indirectLight*amb+sunlight*nl*shadow);
+ #if defined(EARTH) || defined(ROCK)
+ rgb+=sunlight*shadow*reflection(n,-D,nl,roughness);
+ #endif
+ #ifdef EARTH
+ float sheen=pow(1.-clamp(dot(n,-D),0.,1.),4.);
+ rgb+=skylight*(.006+.038*sheen)*(1.-smoothstep(2.2,3.,g))*amb;
+ #endif
+ float fog=1.-exp(-pow(dist*.0051,3.12));
+ fog*=1.-.73*smoothstep(1.,27.,P.y);
  #ifdef HILL
- fog=clamp(fog,.5,.95);
+ fog=clamp(fog,.53,.95);
  #endif
- rgb=mix(rgb,mist(D),fog);
- float air=1.-exp(-.009*dist);
- rgb+=vec3(.095,.064,.037)*air*pow(max(0.,dot(D,normalize(vec3(-.79,.44,-.7)))),4.);
- rgb=rgb*.969+vec3(.02,.021,.021);
- rgb.r+=.036*rgb.r*rgb.r;
- rgb.b+=.026*(1.-rgb.b)*(1.-rgb.b);
- gl_FragColor=vec4(rgb+grit()*.014,1.);
+ gl_FragColor=displayColor(mix(rgb,mist(D),fog));
 }`;
 function material(flags,art=null){
  const defines={};for(const flag of flags.split(' '))defines[flag]=1;
@@ -163,13 +247,13 @@ function illuminate() {
    void main(){
      vec3 d=normalize(dir);
      float h=max(.001,d.y),s=max(dot(d,sun),0.);
-     vec3 color=mix(mist(d),vec3(.245,.505,.679),smoothstep(0.,.87,pow(h,.64)));
+     vec3 color=mix(mist(d),vec3(.038,.21,.47),smoothstep(0.,.87,pow(h,.64)));
      vec2 p=d.xz/(h+.067)*.13+vec2(.231+clock*.00043,.002);
      float f=cloud(p),lit=cloud(p+sun.xz*.022);
-     vec3 vapor=mix(vec3(.663,.758,.808),vec3(1.,.976,.879),smoothstep(.22,.64,f*1.68-lit*.83+.18));
+     vec3 vapor=mix(vec3(.40,.52,.66),vec3(1.86,1.76,1.52),smoothstep(.22,.64,f*1.68-lit*.83+.18));
      color=mix(color,vapor,smoothstep(.409,.598,f)*smoothstep(0.,.14,h)*.94);
      color+=vec3(1.,.77,.39)*(.29*pow(s,6.)+.5*pow(s,80.)+1.6*pow(s,1000.));
-     gl_FragColor=vec4(color+grit()*.013,1.);
+     gl_FragColor=displayColor(color);
    }`
  }));
  sky.renderOrder=-1;sky.frustumCulled=false

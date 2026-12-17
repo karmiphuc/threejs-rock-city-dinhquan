@@ -1,10 +1,5 @@
 // Right handed, metres. Positive Z runs back towards the visitor.
-const T=THREE, $=id=>document.getElementById(id), canvas=$('view');
-const probeMode=location.protocol==='file:' && location.hash==='#measure' && parent!==window;
-const gl=canvas.getContext('webgl2',{antialias:true,alpha:false,powerPreference:'high-performance'});
-if(!gl) { fail(); return; }
-const renderer=new T.WebGLRenderer({canvas,context:gl,antialias:true,alpha:false});
-renderer.debug.onShaderError=(g,p,v,f)=>{throw Error([g.getProgramInfoLog(p),g.getShaderInfoLog(v),g.getShaderInfoLog(f)].join(' '))};
+const T=THREE, sun=new T.Vector3(-.73,1.52,.16).normalize();
 const scene=new T.Scene(), camera=new T.PerspectiveCamera(45,1,.07,540);
 const V=(...a)=>new T.Vector3(...a), U=V(0,1,0), PI=Math.PI, TAU=2*PI, {sin,cos,sqrt,abs,pow,max,min,floor}=Math;
 let seed=19881116;
@@ -59,13 +54,7 @@ class Batch {
 const timber=new Batch(), herbs=new Batch(), fronds=new Batch(), crowns=new Batch(), stone=new Batch();
 const road=z=>-1.15+1.15*clamp(z/55,-1,1)+max(0,-z-12)**2*.00164 - max(0,z-80)**2*.0037 + .4*sin(z*.09);
 const ground=(x,z)=>{const k=clamp((abs(x-road(z))-3.3)/9);return k*(.34+.25*sin(x*.58+z*.25)+.25*sin(z*.74)+.95*clamp((abs(x)-8)/24))};
-const base=(x,z)=>V(x,ground(x,z),z), ao=surface(1024);
-ao.fillStyle='#fff';ao.fillRect(0,0,1024,1024);
-function shade(x,z,w,d,k=.6) {
-  ao.save();ao.translate((x+64)*8,(80-z)*8);ao.scale(w*8,d*8);
-  const g=ao.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'rgba(0,0,0,'+k+')');g.addColorStop(1,'rgba(0,0,0,0)');
-  ao.fillStyle=g;ao.fillRect(-1,-1,2,2);ao.restore()
-}
+const base=(x,z)=>V(x,ground(x,z),z);
 function noiseMap(){
   const n=512, data=new Uint8Array(n*n*4),grid=Float32Array.from({length:n*n},()=>rand());
   function noise(x,y,m){

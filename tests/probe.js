@@ -21,8 +21,12 @@ if(probeMode){
     let last=await tick();
     for(let i=0;i<90;i++){const t=await tick();times.push(t-last);last=t}
    }
-   render();
+   // Lock only the still. Benchmarks above run with animation enabled.
+   const elapsed=common.clock.value;
+   common.clock.value=0;render();
+   if(name==='desktop'||name==='shoulder')checkLight(name);
    const snapshot=canvas.toDataURL('image/png');
+   common.clock.value=elapsed;
    const glError=gl.getError();
    check(name+' WebGL',glError===0);
    const thumb=surface(40,24);thumb.drawImage(canvas,0,0,40,24);
@@ -30,10 +34,42 @@ if(probeMode){
    check(name+' nonblank',max(...gray)-min(...gray)>65&&snapshot.length>30000);
    const ms=times.reduce((a,b)=>a+b,0);
    times.sort((a,b)=>a-b);
-   const metrics={name,css:[innerWidth,innerHeight],pixels:[canvas.width,canvas.height],camera:camera.position.toArray(),fov:camera.fov,draws:renderer.info.render.calls,triangles:renderer.info.render.triangles};
-   if(bench)Object.assign(metrics,{frames:times.length,fps:+(times.length*1000/ms).toFixed(1),medianMs:+times[45].toFixed(2),p95Ms:+times[85].toFixed(2)});
+   const metrics={name,clock:0,pose:pose.slice(),css:[innerWidth,innerHeight],pixels:[canvas.width,canvas.height],camera:camera.position.toArray(),fov:camera.fov,draws:renderer.info.render.calls,triangles:renderer.info.render.triangles};
+   if(bench)Object.assign(metrics,{frames:times.length,fps:+(times.length*1000/ms).toFixed(1),medianMs:+((times[44]+times[45])/2).toFixed(2),p95Ms:+times[85].toFixed(2)});
    report.frames.push(metrics);send({name,snapshot})
  };
+ // Read small patches from the actual display buffer. Coordinates have
+ // their origin at the upper left of the locked 1440 x 900 camera frame.
+ function patch(x,y,w,h){
+   const bytes=new Uint8Array(w*h*4),rgb=[0,0,0];
+   gl.readPixels(x,canvas.height-y-h,w,h,gl.RGBA,gl.UNSIGNED_BYTE,bytes);
+   for(let i=0;i<bytes.length;i+=4)for(let k=0;k<3;k++)rgb[k]+=bytes[i+k];
+   const [r,g,b]=rgb.map(c=>+(c/(w*h)).toFixed(1));
+   return {r,g,b,luma:+(.2126*r+.7152*g+.0722*b).toFixed(1)}
+ }
+ function checkLight(name){
+   if(name==='shoulder'){
+     const joint=patch(699,212,25,11),edge=patch(552,244,39,26);
+     check('deep joint and open underside',joint.luma>4&&edge.luma>joint.luma*1.65);
+     report.shoulderLight={joint,edge};return
+   }
+   const rock=scene.children.find(o=>o.material?.defines?.ROCK);
+   const ray=new T.Raycaster();
+   function blocked(x,y){
+     ray.setFromCamera({x:x/720-1,y:1-y/450},camera);
+     const hit=ray.intersectObject(rock)[0];
+     check('middle rock at '+x,hit&&hit.point.y>15&&hit.point.y<25);
+     ray.set(hit.point.clone().addScaledVector(sun,.04),sun);
+     return ray.intersectObject(rock)[0]
+   }
+   const blocker=blocked(787,316);
+   check('capstone casts onto middle rock',blocker&&blocker.point.y>25&&!blocked(824,309));
+   const shade=patch(782,312,10,9),lit=patch(813,303,22,13);
+   const tar=patch(527,811,104,29),gap=patch(517,874,70,23);
+   check('warm sun and cool capstone shadow',lit.luma>shade.luma*1.7&&lit.r>lit.b+8&&shade.b>shade.r+4);
+   check('broken canopy shadow across QL20',gap.luma>tar.luma*1.38&&tar.b>tar.r+9);
+   report.roadLight={shade,lit,tar,gap}
+ }
  async function run(){
    await tick();report.firstRAFms=Math.round(performance.now());
    check('WebGL2',gl instanceof WebGL2RenderingContext);
@@ -60,6 +96,10 @@ if(probeMode){
      const prev=report.stack[i-1].crossings,next=report.stack[i].crossings;
      check('connected granite '+i,prev.length>=2&&next.length>=2&&max(...prev)>=min(...next))
    }
+   const field=geo.attributes.lightField;
+   check('bake covers granite',field?.count===geo.attributes.position.count&&field.normalized);
+   report.seed=seed;
+   check('stable generator state',seed===2833853133);
    if(stationary)$('motion').click();
    await waitSize(1440,900,1);await capture('desktop',true);
    const opening=camera.position.clone(),yaw=pose[3];
@@ -71,7 +111,7 @@ if(probeMode){
    $('back').click();await tick();check('back returns',camera.position.distanceTo(opening)<.01);
    buttons[1].click();
    while(flight)await tick();
-   check('shoulder moves',camera.position.distanceTo(opening)>25);await capture('shoulder');
+   check('shoulder moves',camera.position.distanceTo(opening)>25);await capture('shoulder',true);
    $('motion').click();const time=common.clock.value;buttons[2].click();await tick();await tick();
    check('motion paused and cut',stationary&&!flight&&common.clock.value===time);
    check('overlook elevated',camera.position.y>10);await capture('overlook');
@@ -80,7 +120,17 @@ if(probeMode){
    $('motion').click();
    await waitSize(390,844,2);await capture('phone-portrait',true);
    await waitSize(844,390,2);await capture('phone-landscape',true);
-   await waitSize(320,568,2);await waitSize(568,320,2);
+   motion(true);
+   for(const [w,h] of [[320,568],[568,320]]){
+     await waitSize(w,h,2);
+     check('touch targets '+w,[...buttons,$('reset'),$('forward'),$('back'),$('info'),$('motion')].every(b=>{
+       const r=b.getBoundingClientRect();return r.width>=44&&r.height>=44
+     }));
+     buttons[1].click();await tick();
+     check('phone shoulder '+w,pose[0]===shots[1][0]&&buttons[1].getAttribute('aria-pressed')==='true');
+     $('reset').click();await tick();
+     check('phone reset '+w,camera.position.distanceTo(opening)<.001&&gl.getError()===0)
+   }
    $('info').click();check('place notes open',$('story').open);
    $('close').click();check('notes return',!$('story').open);
    travel(200);await tick();check('near travel limit',camera.position.z===3.5);

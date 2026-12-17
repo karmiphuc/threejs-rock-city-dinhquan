@@ -8,7 +8,7 @@ function leafAtlas(){
      let d=rand(0,59),b=rand(0,TAU),u=x+cos(b)*d,v=y+sin(b)*d;
      let lum=floor(rand(117,212)+(256-v)*.19);
      ctx.fillStyle='rgb('+lum+','+lum+','+lum+')';
-     ctx.beginPath();ctx.ellipse(u,v,rand(6,19),rand(2.5,7),b+rand(-.9,.9),0,TAU);ctx.fill()
+     ctx.beginPath();ctx.ellipse(u,v,rand(4,15),rand(1.7,5.3),b+rand(-.9,.9),0,TAU);ctx.fill()
    }
  }
  return paint(ctx)
@@ -79,7 +79,13 @@ function banana(x,z,h){
      let t=k/16,b=(k+1)/16;
      for(let sign of [-1,1]){
        let end=rand()<.28?b-.019:b;
-       fronds.quad(point(t,0),point(b,0),point(end,sign),point(t,sign),tint(c,sign===1?.86:1.1),.042)
+       // Preserve the existing tears. Carry one rib pattern along the blade.
+       const color=tint(c,sign===1?.86:1.1);
+       const i=fronds.point(point(t,0),color,0,t,2);
+       fronds.point(point(b,0),color,0,b,2);
+       fronds.point(point(end,sign),color,.042,end,3);
+       fronds.point(point(t,sign),color,.042,t,3);
+       fronds.face(i,i+1,i+2,i+3);
      }
    }
  }

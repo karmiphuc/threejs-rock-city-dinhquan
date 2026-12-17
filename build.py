@@ -1,7 +1,7 @@
 """Assemble a deterministic, file:// safe single HTML. No installs or network."""
 from pathlib import Path
 from hashlib import sha256
-import re
+import base64, re
 here = Path(__file__).resolve().parent
 def read(path):
     return (here / path).read_text(encoding="utf-8")
@@ -19,6 +19,9 @@ module=re.sub(r"^export .* from './three.core.js';",'',module,flags=re.M)
 module=module.replace('\nexport {','\nreturn { ...core,')
 bundle="/* "+license+" */\nconst THREE=(()=>{const core=(()=>{"+core+"\n})();\n"+module+"\n})();"
 app='\n'.join(read('src/'+p+'.js') for p in ('world','materials','rocks','plants','village','viewer'))+'\n'+read('tests/probe.js')
+light=(here/'src/irradiance.bin').read_bytes()
+assert sha256(light).hexdigest()=='66b94a716bb7f6bb16c6b86f6d1a0c5026569478ca844e786bbbedf3bdf645ec', 'granite bake integrity'
+app=app.replace('/* IRRADIANCE */',base64.b64encode(light).decode('ascii'))
 assert '</script' not in (bundle+app).lower()
 page=read('src/frame.html').replace('/* LIBRARY */',bundle).replace('/* LANDSCAPE */',app)
 out=here/'Da-Ba-Chong-1988.html'

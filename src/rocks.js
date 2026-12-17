@@ -43,10 +43,7 @@ function makeCrag(idx){
  for(let j=0;j<=rows;j++){
   for(let i=0;i<N;i++){
    const v=sculpt(idx,TAU*i/N,j/12);
-   let contact=idx===1?.57+.43*clamp((v.y-13.35)*.68):1;
-   if(idx!==0)contact*=1-.52*clamp((2.45-abs(v.y-26))*1.4)*clamp((v.x-8)/6);
-   if(idx===0)contact*=1-.47*clamp((v.y-11.2)*.45);
-   const a=stone.point(v,ink(0xffffff,contact));
+   const a=stone.point(v,ink(0xffffff),0,v.y-ground(v.x,v.z));
    if(j){
      let b=a+(i===N-1?1-N:1);stone.face(a-N,a,b,b-N)
    }
@@ -58,7 +55,7 @@ function boulder(x,y,z,w,h,d,lean=0){
  for(let j=0;j<=14;j++)for(let i=0;i<n;i++){
    let a=i*TAU/n,b=PI*(j/14-.5),p=pow(max(0,cos(b)),.77),m=p*(1+.074*sin(a*5+b+phase)+.053*cos(a*4-3*b)+.04*sin(a*8-2*b));
    let l=sin(b),v=V(x+w*(m*cos(a)+l*lean),y+h*(signed(l,.78)+p*.09*cos(a*3+phase)),z+d*m*sin(a));
-   let k=stone.point(v,ink(0xe9e6da,.94+l*.14));if(j){let t=k+(i===n-1?1-n:1);stone.face(k-n,k,t,t-n)}
+   let k=stone.point(v,ink(0xe9e6da,.94+l*.14),0,v.y-ground(v.x,v.z));if(j){let t=k+(i===n-1?1-n:1);stone.face(k-n,k,t,t-n)}
  }
  shade(x,z,w*1.6,d*1.42,.94)
 }
@@ -78,7 +75,7 @@ function land(){
    let z=rand(-20,50),x=road(z)+pick([-1,1])*rand(5.8,18),s=rand(.25,1.32);
    boulder(x,ground(x,z)-.09,z,1.2*s,.96*s,s,rand(-.19,.19))
  }
- stone.finish(material('ROCK'));
+ applyIrradiance(stone.finish(material('ROCK')));
  const hills=new Batch();
  for(let j=0;j<3;j++)for(let i=0;i<=360;i++){
    let a=TAU*i/360,r=134+j*37,h=12+11*j+6*cos(a*8+j)+3*sin(a*17-j)+rand(-1,1);
