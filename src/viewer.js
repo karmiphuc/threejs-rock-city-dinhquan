@@ -1,4 +1,4 @@
-land();settlement();grow();timber.finish(material('WOOD'));illuminate();
+land();crownMat=material('LEAF CROWN',leafAtlas());grow();settlement();illuminate();
 const swifts=makeSwifts();
 const shots=[
  // distance along road, eye height, lateral offset, yaw, pitch, vertical FOV
@@ -25,6 +25,7 @@ function size(){
  renderer.setSize(w,h,false);dirty=true
 }
 function render(){
+ updateLight();
  const [z,h,dx,yaw,pitch,fov]=pose,vertical=clamp((1.15-aspect)*1.35);
  camera.position.set(road(z)+dx,h,z);
  camera.rotation.set(pitch,yaw*-1-vertical*.065,0,'YXZ');
@@ -46,6 +47,7 @@ function travel(step){
 }
 function motion(pause){
  stationary=pause;
+ if(pause)playYears(false);
  if(pause&&flight){pose=flight.dest;flight=null}
  $('motion').setAttribute('aria-pressed',pause);
  $('motion').title=pause?'Resume motion':'Pause motion';
@@ -57,8 +59,9 @@ function stop(){walk=0;grip=null;keyset.clear()}
 function frame(t){
  const dt=clamp((t-previous)*.001,0,.075);previous=t;
  if(!document.hidden&&!$('story').open){
-   balance(dt);
-   if(!stationary){common.clock.value+=dt;dirty=true}
+   tickYears(t);
+   if(!playing)balance(dt);
+   if(!stationary&&!playing){common.clock.value+=dt;dirty=true}
    if(flight){
      flight.t+=dt/1.36;
      const u=smooth(clamp(flight.t));
@@ -94,11 +97,18 @@ for(const [id,direction] of [['forward',1],['back',-1]]){
 }
 buttons.forEach((b,i)=>b.onclick=()=>choose(i));
 $('reset').onclick=()=>choose(0);$('motion').onclick=()=>motion(!stationary);
-$('info').onclick=()=>{stop();$('story').showModal()};$('close').onclick=()=>$('story').close();
+$('info').onclick=()=>{playYears(false);stop();$('story').showModal()};$('close').onclick=()=>$('story').close();
 $('story').onclick=e=>{const b=$('story').getBoundingClientRect();
  if(e.target===$('story')&&(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom))$('story').close()};
 addEventListener('keydown',e=>{
  if(e.metaKey||e.altKey||e.ctrlKey||$('story').open)return;
+ if(e.code==='BracketLeft'||e.code==='BracketRight'){
+   e.preventDefault();seek(year+(e.code==='BracketLeft'?-1:1));return
+ }
+ if(e.code==='Space'&&e.target?.tagName!=='BUTTON'){
+   e.preventDefault();if(!e.repeat)playYears(!playing);return
+ }
+ if(e.target===slider&&e.code.startsWith('Arrow'))return;
  if(e.code==='KeyH'&&!e.repeat)document.body.classList.toggle('clean');
  if(e.code==='Escape')document.body.classList.remove('clean');
  if(e.code==='KeyR')choose(0);
@@ -107,9 +117,9 @@ addEventListener('keydown',e=>{
   keyset.add(e.code);hintOff();e.preventDefault()
  }
 });
-addEventListener('keyup',e=>keyset.delete(e.code));addEventListener('blur',stop);
-addEventListener('resize',size);document.addEventListener('visibilitychange',()=>{stop();dirty=true});
+addEventListener('keyup',e=>keyset.delete(e.code));addEventListener('blur',()=>{stop();playYears(false)});
+addEventListener('resize',size);document.addEventListener('visibilitychange',()=>{stop();playYears(false);dirty=true});
 reduced.addEventListener('change',()=>motion(reduced.matches));
 canvas.addEventListener('webglcontextlost',e=>{e.preventDefault();fail('The graphics context was lost.')});
-size();motion(stationary);render();$('loading').hidden=true;
+size();timeline();motion(stationary);render();$('loading').hidden=true;
 setTimeout(hintOff,6100);requestAnimationFrame(frame);

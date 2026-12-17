@@ -7,11 +7,12 @@ renderer.debug.onShaderError=(g,p,v,f)=>{throw Error([g.getProgramInfoLog(p),g.g
 const ao=surface(1024);
 ao.fillStyle='#fff';ao.fillRect(0,0,1024,1024);
 function shade(x,z,w,d,k=.6) {
+  if(activePeriod){activePeriod.marks.push([x,z,w,d,k]);return}
   ao.save();ao.translate((x+64)*8,(80-z)*8);ao.scale(w*8,d*8);
   const g=ao.createRadialGradient(0,0,0,0,0,1);g.addColorStop(0,'rgba(0,0,0,'+k+')');g.addColorStop(1,'rgba(0,0,0,0)');
   ao.fillStyle=g;ao.fillRect(-1,-1,2,2);ao.restore()
 }
-// A fixed sun allows one shadow pass, including cut-out leaves, at startup.
+// Fixed sun. Refresh shadows only when the visible set of casters changes.
 const focus=V(1,6,17),light=new T.OrthographicCamera(-48,48,52,-52,1,230);
 light.position.copy(focus).addScaledVector(sun,108);light.lookAt(focus);light.updateMatrixWorld();
 const pixels=min(3072,gl.getParameter(gl.MAX_TEXTURE_SIZE)), shadows=new T.WebGLRenderTarget(pixels,pixels);
@@ -25,7 +26,7 @@ function applyIrradiance(rock){
  if(bytes.length!==3*rock.geometry.attributes.position.count)throw Error('Stale granite bake');
  rock.geometry.setAttribute('lightField',new T.BufferAttribute(bytes,3,true));
 }
-const common={sun:{value:sun},atlas:{value:noiseMap()},clock:{value:0},baked:{value:null},projectSun:{value:new T.Matrix4().multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse)},occlusion:{value:null}};
+const common={roadwork:{value:new T.Vector4()},sun:{value:sun},atlas:{value:noiseMap()},clock:{value:0},baked:{value:null},projectSun:{value:new T.Matrix4().multiplyMatrices(light.projectionMatrix,light.matrixWorldInverse)},occlusion:{value:null}};
 const vert=`
 #ifdef ROCK
 attribute vec3 lightField; varying vec3 indirect;
@@ -65,6 +66,7 @@ const frag=shared+`
 uniform highp sampler2DShadow baked;
 uniform sampler2D occlusion,art;
 uniform mat4 projectSun;
+uniform vec4 roadwork;
 varying vec3 P,N,C;varying vec2 st;
 #ifdef ROCK
 varying vec3 indirect;
@@ -120,6 +122,14 @@ void main(){
  float bright=smoothstep(.49,.69,(1.-runs)*.46+m.g*.32+l.g*.25);
  vec3 bleached=vec3(.17,.139,.084)*bright*max(n.y+.3,.22);
  col=col*(1.-vec3(.61,.67,.72)*stain)+scl+quartz*.136+bleached;
+ // Broad bleaching on the exposed lower platform. Thin, irregular
+ // runoff channels follow the rock, including its sloping upper planes.
+ float slab=(1.-smoothstep(10.6,14.1,P.y))*smoothstep(1.,6.,P.y);
+ vec2 fall=vec2(P.x+.54*P.z-.27*P.y,P.y*.09);
+ vec4 stream=texture2D(atlas,fall*.115+.023*m.r+.08*l.g);
+ float stripe=smoothstep(.48,.73,stream.r*.81+stream.b*.19+.12*(h.g-.4));
+ col+=vec3(.125,.118,.101)*slab+.042;
+ col*=1.-stripe*(.23+.26*slab);
  // Granular inclusions and pale edges of eroded seams.
  col+=.16*(h.b-.5)+.083*(m.g-.5);
  col+=vec3(.078,.060,.046)*smoothstep(.54,.68,m.b*.47+r.g*.53);
@@ -147,29 +157,73 @@ void main(){
  vec2 e=P.xz;
  vec4 a=texture2D(atlas,e*.115),b=texture2D(atlas,e*.44),c=texture2D(atlas,e*1.55);
  float d=abs(st.x);
- float g=d+(a.g-.52)*.53+(b.b-.5)*.11+(c.a-.5)*.064;
- vec3 dirt=mix(vec3(.44,.244,.143),vec3(.808,.577,.36),a.r*.8+b.g*.27);
- dirt=mix(dirt,vec3(.31,.35,.106)*(.65+b.g),smoothstep(4.04,6.15,g+a.r*.93));
- vec3 tar=vec3(.237,.237,.233)+.106*a.g+.036*b.r+.05*(a.r-.5);
- tar+=.027*(1.-smoothstep(.13,.6,abs(abs(d-1.36)-.72)))+.125*smoothstep(2.16,3.1,g);
- tar+=.029*texture2D(atlas,vec2(e.x*.33,e.y*.014)).b;
- col=mix(tar,dirt,smoothstep(2.55,3.01,g+(b.r-.5)*.36));
- vec4 sand=texture2D(atlas,e*3.65);
- float split=abs(sin(P.x*1.3-P.z*.54+3.*a.r+1.35*b.g+.26*c.b));
+ float width=roadwork.x,finish=roadwork.y,paint=roadwork.z;
+ // Leave a pinch point between the two satellite outcrops.
+ width=mix(min(width,3.21),width,smoothstep(3.,16.,abs(P.z-8.)));
+ float g=d+((a.g-.52)*.61+(b.b-.5)*.18+(c.a-.5)*.104)*(1.12-finish);
+ float lip=g-width;
+ float trail=textureLod(atlas,vec2(st.x*.27,e.y*.023),2.8).g;
+ float rut=abs(d/width-.5);
+ vec3 dirt=mix(vec3(.354,.166,.096),vec3(.749,.486,.317),a.r*.86+b.g*.21);
+ dirt+=vec3(.16,.165,.137)*(1.-smoothstep(.15,2.35,lip))*(.51+trail);
+ float garden=smoothstep(5.9,9.,d+4.1*(a.r-.44)+1.33*(b.g-.4));
+ dirt=mix(dirt,vec3(.347,.334,.16)*(.6+b.g),garden);
+ vec3 tar=vec3(.216,.222,.235)+.10*a.g+.042*b.r+.072*(a.r-.5);
+ tar+=.037*trail+.028*(1.-smoothstep(.03,.19,abs(rut-.21+trail*.084)));
+ float repair=smoothstep(.33,.358,b.r*.41+trail*.42+.17*a.g);
+ tar+=.035*repair+.145*smoothstep(-.54,.23,lip)*(1.-finish*.68);
+ tar=mix(tar,dirt,.42*(1.-finish)*smoothstep(-.61,.14,lip+(trail-.45)*.6));
+ float curb=smoothstep(-.21+.16*finish,.16-.126*finish,lip+(b.r-.5)*.23*(1.-finish));
+ col=mix(tar,dirt,curb);
+ if(paint>.5){
+   float aa=min(.047,.52*fwidth(st.x));
+   float dash=1.-smoothstep(1.32,1.42,abs(mod(P.z+1.,6.)-3.));
+   float line=dash*(1.-smoothstep(.072-aa,.076+aa,d));
+   float side=(1.-smoothstep(.053-aa,.057+aa,abs(d-width+.98)))*step(1.5,paint);
+   float coverage=smoothstep(.18,.45,b.g*.35+c.a*.42+a.r*.23);
+   col=mix(col,vec3(.84,.84,.785),max(line,side)*coverage*(.45+.36*finish));
+ }
+ if(roadwork.w>.5){
+   vec2 tile=abs(fract(vec2(st.x,P.z)*1.55)-.5);
+   float joint=smoothstep(.461,.50,max(tile.x,tile.y))*(1.-smoothstep(.05,.34,fwidth(P.z)));
+   float apron=smoothstep(.0,.045,lip)*step(d,st.x>0.?15.:8.6);
+   apron*=step(-16.,P.z)*step(P.z,st.x>0.?45.:56.);
+   col=mix(col,vec3(.59,.54,.468)+.087*(a.r-.44)-.096*joint,apron);
+ }
+ // Coarse aggregate, dust and irregular scarps where gravel meets tar.
+ // Preserve mid-frequency detail at grazing incidence.
+ vec4 gravel=textureLod(atlas,e*.245,clamp(log2(dist*.092),0.,4.));
+ vec4 sand=textureLod(atlas,e*1.237,clamp(log2(dist*.125),.21,4.));
+ float wear=clamp(.7+curb*.31-finish*.28,0.,1.);
+ col+=wear*(.094*(gravel.a-.5)+.093*(gravel.b-.5)+.086*(gravel.g-.5));
+ col+=.085*(textureLod(atlas,e*.047,.3).b-.5)*wear;
+ col+=.028*grit()*wear;
+ col+=vec3(.153,.077,.018)*(.47-trail)*curb;
+ col-=.09*smoothstep(.74,.87,gravel.b)*wear;
+ col-=.084*smoothstep(.621,.79,gravel.g)*(1.-smoothstep(.1,.5,abs(lip)));
+
+ float split=abs(sin(P.x*1.3-P.z*.54+3.*a.r+1.35*b.g+.26*gravel.b));
  float joints=(1.-smoothstep(.0,.055,split))*smoothstep(.61,.81,a.g);
  col-=vec3(.094,.107,.098)*joints;
- col+=.123*(sand.a-.5)+.077*(sand.b-.5)+.089*(sand.r-.5);
+ col+=(.66-.31*finish)*(.123*(sand.a-.5)+.077*(sand.b-.5)+.089*(sand.r-.5));
  col+=.12*(c.a-.5)+.09*(c.b-.5)+.038*(b.b-.5)+.06*(a.b-.5);
  col+=smoothstep(.79,.91,c.b)*.09+.12*(b.g-.5)+.092*(c.g-.5);
  // Break up the grazing sky reflection across the aggregate.
  n=normalize(n+.064*vec3(b.b-.5,0.,c.b-.5));
- roughness=mix(.64,.9,smoothstep(2.5,3.,g));
+ roughness=mix(.64,.9,curb);
  amb*=texture2D(occlusion,(P.xz+vec2(64.,48.))/128.).r;
  col*=mix(.66,1.,smoothstep(.10,.69,amb));
  #endif
  #ifdef WOOD
  vec4 grain=texture2D(atlas,vec2(P.x+P.z,P.y*.12));
- col*=.75+.21*grain.b+.31*grain.g;
+ vec4 weather=texture2D(atlas,vec2((P.x+P.z)*.21,P.y*.16));
+ float rising=smoothstep(.12,.82,P.y+(weather.r-.5)*.8);
+ vec4 chips=textureLod(atlas,vec2(P.x+P.z,.62*P.y)*.49,1.);
+ col*=(.56+.17*grain.b+.26*grain.g+.39*weather.r+.116*chips.b)*(.73+.27*rising);
+ col+=vec3(.121,.103,.084)*(chips.g-.49);
+ col*=1.-smoothstep(.58,.76,weather.r*.51+chips.g*.32+.22*grain.b)*.21;
+ col+=vec3(.065,.032,.011)*(1.-rising);
+ col*=.83+.17*smoothstep(.0,.36,P.y);
  #endif
  float nl=max(dot(n,sun),0.),shadow=lighting(normalFace);
  float sky=.5+.5*n.y;
@@ -186,7 +240,7 @@ void main(){
  nl=.16+.76*nl+.64*through;
  indirectLight=skylight*mix(.47,.92,sky)+vec3(.052,.045,.02);
  #ifdef CROWN
- nl=.41+.49*abs(dot(n,sun));
+ nl=.34+.45*abs(dot(n,sun));
  #else
  // Ribbed banana blades carry continuous coordinates from stem to tip.
  float ribPhase=st.x*342.-st.y*8.;
@@ -199,7 +253,7 @@ void main(){
  }
  #endif
  col*=vec3(.918,.847,1.015);
- col+=vec3(.04,.026,.039);
+ col+=vec3(.032,.02,.033);
  col+=vec3(.105,.065,.004)*through*shadow;
  #endif
  #ifdef EARTH
@@ -212,12 +266,14 @@ void main(){
  #endif
  #ifdef EARTH
  float sheen=pow(1.-clamp(dot(n,-D),0.,1.),4.);
- rgb+=skylight*(.006+.038*sheen)*(1.-smoothstep(2.2,3.,g))*amb;
+ rgb+=skylight*(.006+.038*sheen)*(1.-curb)*amb;
  #endif
  float fog=1.-exp(-pow(dist*.0051,3.12));
  fog*=1.-.73*smoothstep(1.,27.,P.y);
  #ifdef HILL
- fog=clamp(fog,.53,.95);
+ vec4 ridge=texture2D(atlas,vec2(P.x+P.z,P.y*.67)*.024);
+ col+=.29*(ridge.r-.5)+.21*(ridge.b-.5);
+ fog=clamp(fog,.46,.91);
  #endif
  gl_FragColor=displayColor(mix(rgb,mist(D),fog));
 }`;
@@ -225,15 +281,25 @@ function material(flags,art=null){
  const defines={};for(const flag of flags.split(' '))defines[flag]=1;
  return new T.ShaderMaterial({vertexShader:vert,fragmentShader:frag,uniforms:{...common,art:{value:art}},defines,side:T.DoubleSide})
 }
+const casters=new T.Scene(), fixedAO=surface(1024);
+function updateLight(){
+ if(!shadowsDirty)return;
+ ao.drawImage(fixedAO.canvas,0,0);
+ for(const part of periods)if(part.visible)for(const mark of part.marks)shade(...mark);
+ common.occlusion.value.needsUpdate=true;
+ for(const o of casters.children)o.visible=o.userData.source.visible;
+ renderer.setRenderTarget(shadows);renderer.render(casters,light);renderer.setRenderTarget(null);
+ shadowsDirty=false
+}
 function illuminate() {
+ fixedAO.drawImage(ao.canvas,0,0);
  common.occlusion.value=paint(ao);
- const swaps=[],depth=new T.MeshBasicMaterial({side:T.DoubleSide});
+ const depth=new T.MeshBasicMaterial({side:T.DoubleSide});
+ const leaves=new T.MeshBasicMaterial({map:crownMat.uniforms.art.value,alphaTest:.5,side:T.DoubleSide});
  for(const o of scene.children){
-   const m=o.material,tex=m.uniforms.art.value;swaps.push([o,m]);
-   o.material=tex?new T.MeshBasicMaterial({map:tex,alphaTest:.53,side:T.DoubleSide}):depth
+   const proxy=new T.Mesh(o.geometry,o.material.defines.CROWN?leaves:depth);
+   proxy.userData.source=o;casters.add(proxy)
  }
- renderer.setRenderTarget(shadows);renderer.render(scene,light);renderer.setRenderTarget(null);
- for(const [o,m] of swaps){if(o.material!==depth)o.material.dispose();o.material=m}depth.dispose();
  common.baked.value=shadows.depthTexture;
  const sky=mesh(new T.SphereGeometry(430,32,16),new T.ShaderMaterial({
    side:T.BackSide,depthWrite:false,uniforms:common,vertexShader:`

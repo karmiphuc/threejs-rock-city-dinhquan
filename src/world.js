@@ -51,7 +51,8 @@ class Batch {
     return mesh(geo,mat)
   }
 }
-const timber=new Batch(), herbs=new Batch(), fronds=new Batch(), crowns=new Batch(), stone=new Batch();
+const stone=new Batch();
+let timber=new Batch(), herbs=new Batch(), fronds=new Batch(), crowns=new Batch();
 const road=z=>-1.15+1.15*clamp(z/55,-1,1)+max(0,-z-12)**2*.00164 - max(0,z-80)**2*.0037 + .4*sin(z*.09);
 const ground=(x,z)=>{const k=clamp((abs(x-road(z))-3.3)/9);return k*(.34+.25*sin(x*.58+z*.25)+.25*sin(z*.74)+.95*clamp((abs(x)-8)/24))};
 const base=(x,z)=>V(x,ground(x,z),z);

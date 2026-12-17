@@ -18,7 +18,7 @@ module=re.sub(r"^import (.*) from './three.core.js';",r"const \1 = core;",module
 module=re.sub(r"^export .* from './three.core.js';",'',module,flags=re.M)
 module=module.replace('\nexport {','\nreturn { ...core,')
 bundle="/* "+license+" */\nconst THREE=(()=>{const core=(()=>{"+core+"\n})();\n"+module+"\n})();"
-app='\n'.join(read('src/'+p+'.js') for p in ('world','materials','rocks','plants','village','viewer'))+'\n'+read('tests/probe.js')
+app='\n'.join(read('src/'+p+'.js') for p in ('world','materials','rocks','history','plants','village','viewer'))+'\n'+read('tests/probe.js')
 light=(here/'src/irradiance.bin').read_bytes()
 assert sha256(light).hexdigest()=='66b94a716bb7f6bb16c6b86f6d1a0c5026569478ca844e786bbbedf3bdf645ec', 'granite bake integrity'
 app=app.replace('/* IRRADIANCE */',base64.b64encode(light).decode('ascii'))

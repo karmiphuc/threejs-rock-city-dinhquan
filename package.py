@@ -6,7 +6,7 @@ root=Path(__file__).resolve().parent
 name="Da-Ba-Chong-1988"
 paths=["README.md","build.py","package.py","bake.mjs","src/irradiance.bin",
        "src/frame.html","src/world.js","src/materials.js","src/rocks.js",
-       "src/plants.js","src/village.js","src/viewer.js",
+       "src/history.js","src/plants.js","src/village.js","src/viewer.js",
        "vendor/THREE-LICENSE.txt","vendor/three.core.js","vendor/three.module.js",
        "tests/replay.html","tests/probe.js","tests/scenarios.py","tests/unpack.py"]
 output=root/(name+"-source.zip")

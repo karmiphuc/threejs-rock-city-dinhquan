@@ -3,28 +3,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Đá Ba Chồng • Định Quán, circa 1988</title>
+<title>Đá Ba Chồng • Định Quán, 1970–2026</title>
 <link rel="icon" href="data:,">
 <style>
 *{box-sizing:border-box}
-:root{color-scheme:dark;--ivory:#fff8df;--gold:#f2d390;--pane:#151e19d9;--edge:clamp(16px,3vw,46px);--below:max(env(safe-area-inset-bottom),var(--edge));--above:max(env(safe-area-inset-top),var(--edge))}
+:root{color-scheme:dark;--ivory:#fff8df;--gold:#f2d390;--pane:#151e19d9;--below:max(env(safe-area-inset-bottom),var(--edge));--above:max(env(safe-area-inset-top),var(--edge))}
 body{margin:0;overflow:hidden;background:#1e2b25;color:var(--ivory);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;user-select:none}
 canvas,.veil,#loading,#error{position:fixed;inset:0;width:100%;height:100%}
 canvas{touch-action:none;cursor:grab;outline:0}
 canvas:active{cursor:grabbing}
-.veil{pointer-events:none;background:linear-gradient(#0c1a2261,transparent 23%,transparent 73%,#08161159),radial-gradient(ellipse at center,transparent 62%,#17201b22)}
-header{position:fixed;left:var(--edge);top:var(--above);text-shadow:0 2px 12px #121b19a3;pointer-events:none}
+.veil{pointer-events:none}
+header{position:fixed;top:var(--above);pointer-events:none}
 h1,h2{font:400 clamp(28px,3.3vw,56px)/1.2 "Iowan Old Style",Palatino,Georgia,serif;letter-spacing:-.035em;margin:0}
-.kicker{display:flex;align-items:center;font-size:11px;letter-spacing:.22em;font-weight:600;text-transform:uppercase;gap:10px;margin-bottom:6px}
+.kicker{display:flex;align-items:center;font-size:11px;font-weight:600;text-transform:uppercase;gap:10px;margin-bottom:6px}
 .kicker:before{content:'';height:2px;width:30px;background:var(--gold)}
 button{font:inherit;background:none;border:0;color:inherit;cursor:pointer;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:40px;touch-action:manipulation;white-space:nowrap}
 button:focus-visible{outline:2px solid #ffe5a5;outline-offset:3px}
 svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.65;fill:none;stroke-linecap:round;stroke-linejoin:round}
 .pane{position:fixed;background:var(--pane);border:1px solid #fff4c93b;box-shadow:0 4px 20px #04110e30;border-radius:40px;backdrop-filter:blur(13px);display:flex;align-items:center;padding:4px}
-#tools{top:var(--above);right:var(--edge)}
-#move{right:var(--edge);bottom:var(--below);flex-direction:column}
+#tools{top:var(--above)}
+#move{bottom:var(--below);flex-direction:column}
 #move button{touch-action:none}
-#shots{left:50%;transform:translateX(-50%);bottom:var(--below)}
 #shots button[data-id]{padding:0 17px;font-weight:500;font-size:14px;letter-spacing:.01em}
 #shots span{font:italic 14px Georgia,serif;color:var(--gold)}
 #shots button[aria-pressed=true]{background:var(--ivory);color:#222c22}
@@ -33,28 +32,94 @@ svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.65;fill:none;strok
 button:active,#motion[aria-pressed=true]{color:var(--gold);background:#fff1bf1c}
 .sep{height:21px;border-left:1px solid #fff3ce42;margin:0 4px}
 #move .sep{width:21px;height:1px;border-bottom:1px solid #fff3ce42}
-#hint{position:fixed;bottom:calc(var(--below) + 68px);left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;text-shadow:0 1px 4px #000,0 1px 10px #000;font-size:13px;letter-spacing:.025em;transition:opacity .45s}
-dialog{border:1px solid #c6b88a56;padding:30px;border-radius:20px;width:min(430px,90%);background:#182820f7;color:var(--ivory);max-height:90dvh;overflow:auto;box-shadow:0 20px 120px #0005}
+#hint{position:fixed;bottom:calc(var(--below) + 100px);left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;text-shadow:0 1px 4px #000,0 1px 10px #000;font-size:13px;letter-spacing:.025em;transition:opacity .45s}
+dialog{border:1px solid #c6b88a56;border-radius:20px;background:#182820f7;color:var(--ivory);max-height:90dvh;overflow:auto;box-shadow:0 20px 120px #0005}
 dialog::backdrop{background:#131e1ad1}dialog p{color:#f3ecd4d9;margin:14px 0}
 h2{font-size:34px}dialog button{color:var(--gold);border:1px solid #dcb87266;padding:0 20px}
 #loading,#error{background:#1c2b26;display:grid;place-content:center;text-align:center;padding:28px}
 #error p{max-width:30em;margin:auto}#error h2,#loading h2{margin-bottom:12px}
 [hidden],body.clean .ui{display:none!important}
-@media(max-width:700px),(max-height:500px){
- :root{--edge:16px}#shots button[data-id]{font-size:13px;padding:0 13px;gap:6px}
- #shots span{display:none}#move{bottom:calc(var(--below) + 72px)}.kicker{font-size:9px;margin-bottom:4px;gap:7px}#tools{padding:1px}
- #hint{font-size:12px;bottom:calc(var(--below) + 75px)}
+/* Keep the road in view. The date and evidence survive hidden controls. */
+:root{--edge:clamp(14px,2.2vw,34px);--safeLeft:max(env(safe-area-inset-left),var(--edge));--safeRight:max(env(safe-area-inset-right),var(--edge))}
+header{left:var(--safeLeft);text-shadow:0 1px 8px #071811d9}
+.veil{background:linear-gradient(130deg,#03170fe0,transparent 34%),linear-gradient(0deg,#08161157,transparent 16%)}
+.kicker{letter-spacing:.17em;color:var(--gold)}
+#date{position:fixed;top:calc(var(--above) + clamp(74px,6.2vw,102px));left:var(--safeLeft);display:flex;align-items:center;gap:12px;padding:6px 13px;border-radius:10px;color:var(--ivory);background:#10221fe6;pointer-events:none;line-height:1.36}
+#year{font:400 32px/1 Georgia,serif;color:var(--gold);font-variant-numeric:tabular-nums}
+#date b{font-size:10px;letter-spacing:.14em;text-transform:uppercase}
+#evidence{display:block;font-size:12px}
+.clean #date{top:var(--above)}
+#tools,#move{right:var(--safeRight)}
+#shots{top:var(--above);right:calc(var(--safeRight) + 112px);left:auto;bottom:auto;transform:none}
+button:disabled{opacity:.4;cursor:default}
+#timeline{bottom:var(--below);left:50%;transform:translateX(-50%);width:min(738px,calc(100% - 178px));border-radius:18px;padding:0 12px 0 6px;gap:8px;background:#10211df2}
+#transport{display:flex;align-items:center}
+#play{background:var(--gold);color:#10211d}
+#track{position:relative;height:88px;flex:1;min-width:0;margin:0 12px}
+#scrub{position:absolute;margin:0;top:0;left:-3px;width:calc(100% + 6px);height:44px;cursor:pointer;appearance:none;background:transparent;accent-color:var(--gold);touch-action:none}
+#scrub::-webkit-slider-runnable-track{height:4px;border-radius:4px;background:linear-gradient(to right,var(--gold) var(--at),#64726b var(--at))}
+#scrub::-webkit-slider-thumb{appearance:none;width:20px;height:20px;margin-top:-8px;background:var(--gold);border:3px solid #1f2f28;box-shadow:0 0 0 1px var(--gold);border-radius:50%}
+#scrub::-moz-range-track{height:4px;background:#64726b}
+#scrub::-moz-range-progress{background:var(--gold)}
+#scrub::-moz-range-thumb{background:var(--gold);border:2px solid #1f2f28;width:18px;height:18px}
+#scrub:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
+#anchors{position:absolute;top:44px;inset-inline:7px}
+#anchors button{font-weight:600;font-size:13px;position:absolute;top:0;left:var(--pin);transform:translate(-50%);padding:0 5px;font-variant-numeric:tabular-nums}
+#anchors button:before{pointer-events:none;content:'';position:absolute;top:-5px;width:1px;height:8px;background:#fff6d47a}
+#anchors [aria-current=true]{color:var(--gold);text-decoration:underline;text-underline-offset:5px}
+#story{width:min(548px,94%);padding:24px}
+#story a{color:var(--gold)}#story ul{padding-inline-start:20px}
+#story li{margin:8px 0}#story li button{min-width:54px;font-size:14px;padding:0 7px;margin-right:6px}
+#story h3{font:normal 22px Georgia,serif;margin:18px 0 6px}
+#noteHeader{display:flex;justify-content:space-between;align-items:center}
+#noteHeader button{padding:0}
+@media(max-width:1100px){
+ #shots button[data-id]{padding:0 11px}#shots span{display:none}
 }
-@media(max-width:380px){#shots button[data-id]{padding:0 9px;font-size:12px}#tools{flex-direction:column}}
-@media(max-height:500px){h1{font-size:24px}#move{bottom:var(--below)}#hint{display:none}#shots{padding:2px}}
-@media(max-height:500px) and (min-width:600px){#shots{left:max(var(--edge),env(safe-area-inset-left));transform:none}}
-@media(orientation:landscape){header{left:max(var(--edge),env(safe-area-inset-left))}#tools,#move{right:max(var(--edge),env(safe-area-inset-right))}}
+@media(max-width:840px),(max-height:540px){
+ :root{--edge:10px}h1{font-size:26px}.kicker{font-size:9px;margin:0 0 3px}
+ #date{top:calc(var(--above) + 58px);padding:5px 10px;gap:8px}
+ #date b{font-size:9px}#evidence{font-size:11px}#year{font-size:26px}
+ #tools{padding:1px;flex-direction:row}#move{padding:2px}
+ #shots{right:auto;left:var(--safeLeft);top:auto;bottom:calc(var(--below) + 95px);padding:1px}
+ #shots button[data-id]{padding:0 10px;font-size:12px}#shots .sep{margin:0}
+ #move{bottom:calc(var(--below) + 95px)}
+ #timeline{left:var(--safeLeft);right:var(--safeRight);width:auto;transform:none}
+ #hint{display:none}
+}
+@media(max-width:520px){
+ #timeline{display:block;padding:0 11px}
+ #track{margin:0 9px}#transport{justify-content:center;gap:12px;padding:6px 0 0}
+ #shots{left:50%;transform:translateX(-50%);bottom:calc(var(--below) + 148px)}
+ #move{bottom:calc(var(--below) + 205px)}
+}
+@media(max-height:540px) and (min-width:521px){
+ h1,.kicker{display:none}
+ #date{top:var(--above)}
+ #shots{bottom:auto;top:var(--above);left:auto;right:calc(var(--safeRight) + 99px)}
+ #shots button[data-id]{padding:0 7px}#move{bottom:var(--below)}
+ #timeline{width:min(580px,calc(100% - var(--safeRight) - var(--safeLeft) - 62px));right:auto}
+ #timeline{padding:3px 6px;border-radius:28px}
+ #track{display:flex;align-items:center;gap:6px;margin:0;height:44px}
+ #scrub{position:static;flex:1;min-width:52px;width:auto}
+ #anchors{position:static;display:flex}
+ #anchors button{position:static;transform:none;font-size:12px}
+ #anchors button:before{display:none}
+}
+@media(max-height:540px) and (max-width:610px) and (min-width:521px){
+ #shots{top:calc(var(--above) + 54px);left:var(--safeLeft);right:auto}
+}
+@media(max-width:520px) and (min-height:680px){
+ #shots{bottom:auto;top:calc(var(--above) + 111px)}
+ #move{bottom:calc(var(--below) + 147px)}
+}
+@media(max-width:358px){#shots button[data-id]{padding:0 6px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head><body>
 <canvas id="view" tabindex="0" aria-label="Roadside landscape. Drag to look, use arrow keys or W and S to move. Press 1, 2 or 3 to change viewpoint."></canvas>
 <div class="veil ui"></div>
-<header class="ui"><div class="kicker">Định Quán &nbsp;·&nbsp; circa 1988</div><h1 lang="vi">Đá Ba Chồng</h1></header>
+<header class="ui"><div class="kicker">Định Quán &nbsp;·&nbsp; Đồng Nai</div><h1 lang="vi">Đá Ba Chồng</h1></header>
 <div class="pane ui" id="tools">
 <button id="motion" aria-label="Pause motion" title="Pause motion"><svg viewBox="0 0 24 24"><path id="playIcon" d="M9 6v12m6-12v12" stroke-width="3"/></svg></button>
 <button id="info" aria-label="About this place and controls" title="About this place and controls"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5" stroke-width="2.2"/></svg></button>
@@ -71,13 +136,42 @@ h2{font-size:34px}dialog button{color:var(--gold);border:1px solid #dcb87266;pad
 <i class="sep"></i>
 <button id="back" aria-label="Move back" title="Back (S)"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button>
 </div>
+<div id="date" role="status" aria-atomic="true"><span id="year">1988</span><div><b>Interpretation</b><span id="evidence">Designation · inferred scene</span></div></div>
+<section id="timeline" class="pane ui" aria-label="Road through time">
+ <div id="transport">
+  <button id="prev" title="Previous year ( [ )" aria-label="Previous year"><svg viewBox="0 0 24 24"><path d="M6 5v14m12-13-9 6 9 6z"/></svg></button>
+  <button id="play" title="Play years (Space)" aria-label="Play years" aria-pressed="false"><svg viewBox="0 0 24 24"><path id="runIcon" d="M7 4l12 8-12 8z" fill="currentColor" stroke-width="2.5"/></svg></button>
+  <button id="next" title="Next year ( ] )" aria-label="Next year"><svg viewBox="0 0 24 24"><path d="M18 5v14M6 6l9 6-9 6z"/></svg></button>
+ </div>
+ <div id="track">
+  <input id="scrub" type="range" min="1970" max="2026" step="1" value="1988" aria-label="Year of reconstruction">
+  <div id="anchors">
+   <button id="y1970" style="--pin:0%" title="April 1970 · town photographs">1970</button>
+   <button id="y1988" style="--pin:32.143%" title="16 November 1988 · designation">1988</button>
+   <button id="y2011" style="--pin:73.214%" title="11 June 2011 · photograph">2011</button>
+   <button id="y2026" style="--pin:100%" title="22 February 2026 · photo report">2026</button>
+  </div>
+ </div>
+</section>
 <dialog id="story" aria-labelledby="storyTitle">
-<div class="kicker">Đồng Nai &nbsp;·&nbsp; Việt Nam</div><h2 id="storyTitle">Đá Ba Chồng</h2>
-<p>On the way through Định Quán, three granite boulders rise about 37 metres above Quốc lộ 20. The top one reaches out towards the road.</p>
-<p>The site received national recognition on 16 November 1988. This imagined return to a greener town draws on local accounts and photographs from different decades.</p>
-<p>Drag to look around. Tap a view or hold the arrows to travel along the road. The overlook follows a higher path.</p>
-<p>Use W / S to travel, A / D to turn, 1–3 to change views, R to reset and H to hide or show the controls.</p>
-<button id="close">Back to the road</button></dialog>
+<div id="noteHeader"><h2 id="storyTitle" lang="vi">Đá Ba Chồng</h2><button id="close" aria-label="Back to the road" autofocus><svg viewBox="0 0 24 24"><path d="M6 6l12 12M6 18 18 6"/></svg></button></div>
+<p>Three boulders rise above Quốc lộ 20 in Định Quán. The opening view looks back toward Dầu Giây, with the stack on the right. Its position and the roughly 37 m rise are approximate.</p>
+<p>Every year is an interpretation. Buildings, road widths, traffic and the timing of changes are inferred. The dated sources give glimpses of the town. They do not document individual lots or annual construction.</p>
+<h3>Jump to a reference</h3>
+<p>Year buttons work offline. Source links open online.</p>
+<ul>
+<li><button id="ref1970">1970</button><a href="https://tile.loc.gov/storage-services/service/vhp/0840/084060/pd0004.pdf#page=45" target="_blank" rel="noopener noreferrer">April town photos</a> show a paved road, low roofs and gaps to the hills. See pages 45–47.</li>
+<li><button id="ref1988">1988</button>The <a href="https://dongnai.gov.vn/uploads/binhphuoc/news/2026_01/pl-phan-cap.pdf#page=9" target="_blank" rel="noopener noreferrer">national designation</a> is dated 16 November. The street is inferred.</li>
+<li><button id="ref1989">1989</button><button id="ref1994">1994</button>Regional <a href="https://landsatlook.usgs.gov/stac-server/collections/landsat-c2l2-sr/items/LT05_L2SP_124052_19890109_20200916_02_T1_SR" target="_blank" rel="noopener noreferrer">Landsat</a> samples from 9 January 1989 and 7 January 1994 suggest green and open patches. With 30 m pixels they cannot resolve shopfronts.</li>
+<li><button id="ref2011">2011</button>A <a href="https://commons.wikimedia.org/wiki/File:Đá_ba_chồng_Định_Quán_-_panoramio.jpg" target="_blank" rel="noopener noreferrer">photo from 11 June</a> shows supports under leafy trees, grass and a streetlight.</li>
+<li><button id="ref2015">2015</button>The <a href="https://baochinhphu.vn/bo-sung-2-hang-muc-vao-du-an-cai-tao-ql-20-102186670.htm" target="_blank" rel="noopener noreferrer">regional QL20 upgrade</a> opened on 28 April. The markings and width here are inferred.</li>
+<li><button id="ref2025">2025</button>A <a href="https://commons.wikimedia.org/wiki/File:Đá_Ba_Chồng_in_Định_Quán.jpg" target="_blank" rel="noopener noreferrer">24 January photograph</a> shows railings, lamps, cables and traffic from the other direction.</li>
+<li><button id="ref2026">2026</button>The <a href="https://tuoitre.vn/nld/doc-la-da-ba-chong-196260222102417388.htm" target="_blank" rel="noopener noreferrer">22 February photo report</a> shows an open paved apron and shops opposite. This is the publication date.</li>
+</ul>
+<h3>Explore</h3>
+<p>Drag to look. Hold the arrows to walk. Use W / S to travel, A / D to turn, 1–3 to change views, R to reset and H to hide controls. Escape brings them back.</p>
+<p>Use the slider, [ and ] to change year, or Space to play and pause. Playing from 2026 restarts at 1970. The top control pauses or resumes scenery. Pausing it also stops the years. Reduced motion starts paused.</p>
+</dialog>
 <div id="loading"><h2>Đá Ba Chồng</h2>Opening the road…</div>
 <div id="error" role="alert" hidden><h2>Đá Ba Chồng</h2><p id="why">This landscape needs WebGL2. Open the saved HTML in a browser with 3D graphics available.</p></div>
 <noscript><style>#loading{display:none}#error[hidden]{display:grid!important}</style>JavaScript is required for this scene.</noscript>

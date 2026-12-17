@@ -6,11 +6,13 @@ source, target = map(Path,sys.argv[1:3])
 data=json.loads(source.read_text(encoding='utf-8'))
 report=data["report"]
 assert not report['errors'] and 'no remote resources' in report['tests']
-assert len(report['frames'])==5
+expected={'desktop','shoulder','overlook','phone-portrait','phone-landscape',
+          'year-1970','year-1988','year-2011','year-2026'}
+assert {frame['name'] for frame in report['frames']}==expected
+assert len(report['timeline']['samples'])==57
 target.mkdir(exist_ok=True)
 for frame in report['frames']:
     name=frame['name']
-    assert name in {'desktop','shoulder','overlook','phone-portrait','phone-landscape'}
     payload=data['images'][name]
     mime,encoded=payload.split(',',1)
     assert mime=='data:image/png;base64'
