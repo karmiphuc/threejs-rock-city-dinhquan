@@ -1,0 +1,7 @@
+.local/
+*.pyc
+__pycache__/
+.DS_Store
+/Da-Ba-Chong-1988.html
+proof/
+*-source.zip

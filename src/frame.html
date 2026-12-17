@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src data:; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Đá Ba Chồng • Định Quán, circa 1988</title>
+<link rel="icon" href="data:,">
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--ivory:#fff8df;--gold:#f2d390;--pane:#151e19d9;--edge:clamp(16px,3vw,46px);--below:max(env(safe-area-inset-bottom),var(--edge));--above:max(env(safe-area-inset-top),var(--edge))}
+body{margin:0;overflow:hidden;background:#1e2b25;color:var(--ivory);font:14px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;user-select:none}
+canvas,.veil,#loading,#error{position:fixed;inset:0;width:100%;height:100%}
+canvas{touch-action:none;cursor:grab;outline:0}
+canvas:active{cursor:grabbing}
+.veil{pointer-events:none;background:linear-gradient(#0c1a2261,transparent 23%,transparent 73%,#08161159),radial-gradient(ellipse at center,transparent 62%,#17201b22)}
+header{position:fixed;left:var(--edge);top:var(--above);text-shadow:0 2px 12px #121b19a3;pointer-events:none}
+h1,h2{font:400 clamp(28px,3.3vw,56px)/1.2 "Iowan Old Style",Palatino,Georgia,serif;letter-spacing:-.035em;margin:0}
+.kicker{display:flex;align-items:center;font-size:11px;letter-spacing:.22em;font-weight:600;text-transform:uppercase;gap:10px;margin-bottom:6px}
+.kicker:before{content:'';height:2px;width:30px;background:var(--gold)}
+button{font:inherit;background:none;border:0;color:inherit;cursor:pointer;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:9px;border-radius:40px;touch-action:manipulation;white-space:nowrap}
+button:focus-visible{outline:2px solid #ffe5a5;outline-offset:3px}
+svg{width:20px;height:20px;stroke:currentColor;stroke-width:1.65;fill:none;stroke-linecap:round;stroke-linejoin:round}
+.pane{position:fixed;background:var(--pane);border:1px solid #fff4c93b;box-shadow:0 4px 20px #04110e30;border-radius:40px;backdrop-filter:blur(13px);display:flex;align-items:center;padding:4px}
+#tools{top:var(--above);right:var(--edge)}
+#move{right:var(--edge);bottom:var(--below);flex-direction:column}
+#move button{touch-action:none}
+#shots{left:50%;transform:translateX(-50%);bottom:var(--below)}
+#shots button[data-id]{padding:0 17px;font-weight:500;font-size:14px;letter-spacing:.01em}
+#shots span{font:italic 14px Georgia,serif;color:var(--gold)}
+#shots button[aria-pressed=true]{background:var(--ivory);color:#222c22}
+#shots [aria-pressed=true] span{color:#915731}
+@media(hover:hover){button:hover{background:#fcf5da20}}
+button:active,#motion[aria-pressed=true]{color:var(--gold);background:#fff1bf1c}
+.sep{height:21px;border-left:1px solid #fff3ce42;margin:0 4px}
+#move .sep{width:21px;height:1px;border-bottom:1px solid #fff3ce42}
+#hint{position:fixed;bottom:calc(var(--below) + 68px);left:50%;transform:translateX(-50%);white-space:nowrap;pointer-events:none;text-shadow:0 1px 4px #000,0 1px 10px #000;font-size:13px;letter-spacing:.025em;transition:opacity .45s}
+dialog{border:1px solid #c6b88a56;padding:30px;border-radius:20px;width:min(430px,90%);background:#182820f7;color:var(--ivory);max-height:90dvh;overflow:auto;box-shadow:0 20px 120px #0005}
+dialog::backdrop{background:#131e1ad1}dialog p{color:#f3ecd4d9;margin:14px 0}
+h2{font-size:34px}dialog button{color:var(--gold);border:1px solid #dcb87266;padding:0 20px}
+#loading,#error{background:#1c2b26;display:grid;place-content:center;text-align:center;padding:28px}
+#error p{max-width:30em;margin:auto}#error h2,#loading h2{margin-bottom:12px}
+[hidden],body.clean .ui{display:none!important}
+@media(max-width:700px),(max-height:500px){
+ :root{--edge:16px}#shots button[data-id]{font-size:13px;padding:0 13px;gap:6px}
+ #shots span{display:none}#move{bottom:calc(var(--below) + 72px)}.kicker{font-size:9px;margin-bottom:4px;gap:7px}#tools{padding:1px}
+ #hint{font-size:12px;bottom:calc(var(--below) + 75px)}
+}
+@media(max-width:380px){#shots button[data-id]{padding:0 9px;font-size:12px}#tools{flex-direction:column}}
+@media(max-height:500px){h1{font-size:24px}#move{bottom:var(--below)}#hint{display:none}#shots{padding:2px}}
+@media(max-height:500px) and (min-width:600px){#shots{left:max(var(--edge),env(safe-area-inset-left));transform:none}}
+@media(orientation:landscape){header{left:max(var(--edge),env(safe-area-inset-left))}#tools,#move{right:max(var(--edge),env(safe-area-inset-right))}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head><body>
+<canvas id="view" tabindex="0" aria-label="Roadside landscape. Drag to look, use arrow keys or W and S to move. Press 1, 2 or 3 to change viewpoint."></canvas>
+<div class="veil ui"></div>
+<header class="ui"><div class="kicker">Định Quán &nbsp;·&nbsp; circa 1988</div><h1 lang="vi">Đá Ba Chồng</h1></header>
+<div class="pane ui" id="tools">
+<button id="motion" aria-label="Pause motion" title="Pause motion"><svg viewBox="0 0 24 24"><path id="playIcon" d="M9 6v12m6-12v12" stroke-width="3"/></svg></button>
+<button id="info" aria-label="About this place and controls" title="About this place and controls"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5" stroke-width="2.2"/></svg></button>
+</div>
+<div id="hint" class="ui">Drag to look &nbsp; · &nbsp; Hold arrows to move</div>
+<nav id="shots" class="pane ui" aria-label="Viewpoints">
+<button data-id="0" aria-pressed="true"><span>01</span>QL20</button>
+<button data-id="1" aria-pressed="false"><span>02</span>Shoulder</button>
+<button data-id="2" aria-pressed="false"><span>03</span>Overlook</button>
+<i class="sep"></i><button id="reset" aria-label="Reset view" title="Reset view (R)"><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 1 1 2 6M4 5v6h6"/></svg></button>
+</nav>
+<div class="pane ui" id="move">
+<button id="forward" aria-label="Move along QL20" title="Forward (W)"><svg viewBox="0 0 24 24"><path d="m5 15 7-7 7 7"/></svg></button>
+<i class="sep"></i>
+<button id="back" aria-label="Move back" title="Back (S)"><svg viewBox="0 0 24 24"><path d="m5 9 7 7 7-7"/></svg></button>
+</div>
+<dialog id="story" aria-labelledby="storyTitle">
+<div class="kicker">Đồng Nai &nbsp;·&nbsp; Việt Nam</div><h2 id="storyTitle">Đá Ba Chồng</h2>
+<p>On the way through Định Quán, three granite boulders rise about 37 metres above Quốc lộ 20. The top one reaches out towards the road.</p>
+<p>The site received national recognition on 16 November 1988. This imagined return to a greener town draws on local accounts and photographs from different decades.</p>
+<p>Drag to look around. Tap a view or hold the arrows to travel along the road. The overlook follows a higher path.</p>
+<p>Use W / S to travel, A / D to turn, 1–3 to change views, R to reset and H to hide or show the controls.</p>
+<button id="close">Back to the road</button></dialog>
+<div id="loading"><h2>Đá Ba Chồng</h2>Opening the road…</div>
+<div id="error" role="alert" hidden><h2>Đá Ba Chồng</h2><p id="why">This landscape needs WebGL2. Open the saved HTML in a browser with 3D graphics available.</p></div>
+<noscript><style>#loading{display:none}#error[hidden]{display:grid!important}</style>JavaScript is required for this scene.</noscript>
+<script>
+'use strict';
+const faults=[];
+function fail(e){document.body.classList.add('clean');document.getElementById('view').hidden=true;document.getElementById('loading').hidden=true;document.getElementById('error').hidden=false;
+ if(e){faults.push(String(e));document.getElementById('why').textContent='The landscape could not open. Reload the file or try another browser. '+String(e).slice(0,500)}}
+addEventListener('error',e=>fail(e.message));addEventListener('unhandledrejection',e=>fail(e.reason));
+</script>
+<script>
+'use strict';
+/* LIBRARY */
+(()=>{
+/* LANDSCAPE */
+})();
+</script></body></html>

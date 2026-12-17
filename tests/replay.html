@@ -1,0 +1,41 @@
+<!doctype html><html lang=en><meta charset="utf-8">
+<title>Local proof • Đá Ba Chồng</title>
+<style>
+body{background:#163026;color:#fcefd9;font:14px system-ui;margin:0;padding:10px}
+iframe{border:0;transform-origin:0 0}#stage{height:370px;overflow:hidden}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px;padding:9px;margin:3px}
+pre{white-space:pre-wrap}img{max-width:100%;display:block}
+</style>
+<h3 id="status">Loading the offline entry point</h3>
+<div id="stage"><iframe title="Local landscape" width="1440" height="900"></iframe></div>
+<div id="list"></div><button hidden id="save">Save proof data</button>
+<pre></pre><img alt="">
+<script>
+const stage=document.querySelector('iframe'),result={images:{}},statusText=document.querySelector('#status'),list=document.querySelector('#list'),save=document.querySelector('#save'),out=document.querySelector('pre'),preview=document.querySelector('img');
+function resize(w,h){
+ stage.width=w;stage.height=h;stage.style.transform='scale('+Math.min((innerWidth-20)/w,366/h)+')'
+}
+resize(1440,900);
+addEventListener('message',e=>{
+ if(e.source!==stage.contentWindow)return;
+ const d=e.data;
+ if(d.size)resize(...d.size);
+ if(d.status)statusText.textContent=d.status;
+ if(d.name&&d.snapshot){
+  result.images[d.name]=d.snapshot;
+  const b=document.createElement('button');b.textContent=d.name;b.onclick=()=>{preview.src=d.snapshot;preview.scrollIntoView()};list.append(b)
+ }
+ if(d.failure||d.done){
+   statusText.textContent=d.failure||'Passed · '+d.done.tests.length+' checks';
+   result.report=d.done||d.report;out.textContent=JSON.stringify(result.report,null,2);
+   save.hidden=false;document.querySelector('#stage').hidden=true
+ }
+});
+stage.src='../Da-Ba-Chong-1988.html#measure';
+save.onclick=async()=>{
+ try{
+   const f=await showSaveFilePicker({suggestedName:'capture.json',types:[{description:'Local PNGs and validation',accept:{'application/json':['.json']}}]});
+   const w=await f.createWritable();await w.write(JSON.stringify(result));await w.close();statusText.textContent='Saved '+f.name
+ }catch(e){statusText.textContent=String(e)}
+};
+</script></html>
